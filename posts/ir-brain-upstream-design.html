@@ -1,0 +1,828 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IRBrain 上流工程資料 | 基本設計・詳細設計</title>
+  <meta name="description" content="IRBrain のシステム概要、基本設計、詳細設計、認証、テナント、課金、AI要約、非同期処理までを整理したポートフォリオ向け上流工程資料です。">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="IRBrain 上流工程資料">
+  <meta property="og:description" content="IRBrain の全体像と設計意図を、公開用に整理した上流工程資料です。">
+  <meta property="og:url" content="https://kind-mud-063fee810.4.azurestaticapps.net/posts/ir-brain-upstream-design.html">
+  <style>
+    :root {
+      --bg: #07131d;
+      --bg-alt: #0c1c2b;
+      --panel: rgba(13, 31, 46, 0.88);
+      --panel-strong: rgba(16, 38, 56, 0.96);
+      --line: rgba(132, 188, 214, 0.2);
+      --line-strong: rgba(132, 188, 214, 0.34);
+      --text: #e8f3f8;
+      --muted: #9db8c8;
+      --accent: #47c0db;
+      --accent-soft: #18394b;
+      --good: #88d1a7;
+      --warn: #f0cf87;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+      --max: 1180px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+      line-height: 1.8;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(71, 192, 219, 0.18), transparent 28%),
+        radial-gradient(circle at 85% 12%, rgba(124, 161, 255, 0.14), transparent 30%),
+        linear-gradient(180deg, #08121b 0%, #07131d 55%, #091a25 100%);
+    }
+
+    a {
+      color: #91deee;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .wrap {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 24px 16px 72px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .topnav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .hero-card,
+    .side-card,
+    section,
+    .toc {
+      background: linear-gradient(180deg, var(--panel) 0%, var(--panel-strong) 100%);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-card {
+      padding: 30px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .chip strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(2rem, 4vw, 3.4rem);
+      line-height: 1.12;
+      letter-spacing: 0.01em;
+    }
+
+    .lead {
+      margin: 0 0 20px;
+      color: #c8dce7;
+      font-size: 1.04rem;
+      max-width: 58rem;
+    }
+
+    .hero-points,
+    .stats,
+    .grid-2,
+    .grid-3 {
+      display: grid;
+      gap: 14px;
+    }
+
+    .hero-points {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 20px;
+    }
+
+    .stats {
+      align-content: start;
+    }
+
+    .hero-point,
+    .stat,
+    .panel {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hero-point strong,
+    .stat strong,
+    .panel h3 {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .stat small {
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .toc {
+      padding: 22px;
+      margin-top: 20px;
+    }
+
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 18px;
+      margin-top: 12px;
+    }
+
+    .toc a {
+      display: block;
+      color: #cdeaf1;
+      padding: 7px 0;
+      border-bottom: 1px dashed rgba(157, 184, 200, 0.18);
+    }
+
+    section {
+      padding: 26px;
+      margin-top: 20px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.35rem, 2vw, 1.8rem);
+      line-height: 1.3;
+    }
+
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 1.02rem;
+      color: #d8edf5;
+    }
+
+    p {
+      margin: 0 0 12px;
+      color: #d4e4ec;
+    }
+
+    ul,
+    ol {
+      margin: 8px 0 14px;
+      padding-left: 1.2rem;
+      color: #d4e4ec;
+    }
+
+    li {
+      margin: 6px 0;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .note,
+    .warning,
+    .code {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .warning {
+      border-color: rgba(240, 207, 135, 0.24);
+      background: rgba(240, 207, 135, 0.08);
+    }
+
+    .code {
+      white-space: pre-wrap;
+      font-family: Consolas, Menlo, Monaco, monospace;
+      color: #d9ecf6;
+      background: #0b1a26;
+      border-color: rgba(71, 192, 219, 0.16);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      display: block;
+      overflow-x: auto;
+      white-space: nowrap;
+      border-radius: 16px;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 11px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(20, 49, 72, 0.95);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    td {
+      background: rgba(10, 24, 35, 0.86);
+      color: #d4e4ec;
+    }
+
+    .footer {
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+    }
+
+    @media (max-width: 980px) {
+      .hero,
+      .grid-2,
+      .grid-3,
+      .hero-points,
+      .toc-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="topbar">
+      <div><a href="../index.html">← Home</a> / <a href="./ir-brain-portfolio.html">IR-Brain 開発紹介</a></div>
+      <nav class="topnav">
+        <a href="#overview">概要</a>
+        <a href="#flow">業務フロー</a>
+        <a href="#basic">基本設計</a>
+        <a href="#detail">詳細設計</a>
+        <a href="#security">セキュリティ</a>
+        <a href="#future">拡張候補</a>
+      </nav>
+    </div>
+
+    <div class="hero">
+      <article class="hero-card">
+        <div class="eyebrow">
+          <span class="chip"><strong>IRBrain</strong> 上流工程資料</span>
+          <span class="chip">公開用ドキュメント</span>
+          <span class="chip">基本設計 / 詳細設計</span>
+        </div>
+        <h1>IRBrain の全体像と設計意図を整理した公開用ページ</h1>
+        <p class="lead">IRBrain は、ニュース URL や PDF を入力として受け取り、本文抽出、AI 要約、構造化レポート表示までを一体で扱う Web アプリです。このページでは、認証、テナント分離、課金、非同期処理、運用前提まで含めて、実装済み内容をベースに設計資料として整理しています。</p>
+        <div class="hero-points">
+          <div class="hero-point">
+            <strong>入力から保存までを一気通貫で説明</strong>
+            URL / PDF 登録、Source 保存、SourceWorker、要約、Summary 保存までを追える構成です。
+          </div>
+          <div class="hero-point">
+            <strong>業務アプリとしての責務分割を明示</strong>
+            UI、認証、テナント、課金、非同期処理、外部連携の境界を整理しています。
+          </div>
+          <div class="hero-point">
+            <strong>未実装は未実装として記述</strong>
+            現状コード上で未確認の TDnet や SQL Server は拡張候補として明示しています。
+          </div>
+        </div>
+      </article>
+
+      <aside class="stats">
+        <div class="side-card stat">
+          <small>入力</small>
+          <strong>URL / PDF</strong>
+          <span class="muted">PDF は 20MB 上限、URL 取得は 15 秒タイムアウトです。</span>
+        </div>
+        <div class="side-card stat">
+          <small>処理モデル</small>
+          <strong>Pending → Processing → Done / Error</strong>
+          <span class="muted">Source を登録し、HostedService の SourceWorker が非同期処理します。</span>
+        </div>
+        <div class="side-card stat">
+          <small>認証</small>
+          <strong>Microsoft Entra ID</strong>
+          <span class="muted">OpenID Connect と Cookie 認証を利用し、ローカルユーザーへ接続します。</span>
+        </div>
+        <div class="side-card stat">
+          <small>永続化</small>
+          <strong>現状コード上は SQLite</strong>
+          <span class="muted">EF Core 8、Migration、TenantId ベースの分離を前提にしています。</span>
+        </div>
+      </aside>
+    </div>
+
+    <nav class="toc">
+      <h2>目次</h2>
+      <div class="toc-grid">
+        <a href="#overview">1. システム概要</a>
+        <a href="#purpose">2. 開発目的</a>
+        <a href="#issues">3. 解決したい課題</a>
+        <a href="#users">4. 想定ユーザー</a>
+        <a href="#scenes">5. 利用シーン</a>
+        <a href="#functions">6. 提供機能一覧</a>
+        <a href="#architecture">7. システム構成</a>
+        <a href="#stack">8. 採用技術と採用理由</a>
+        <a href="#screens">9. 画面構成</a>
+        <a href="#flow">10. 業務フロー</a>
+        <a href="#basic">11. 基本設計</a>
+        <a href="#detail">12. 詳細設計</a>
+        <a href="#data">13. データ設計</a>
+        <a href="#auth">14. 認証・認可設計</a>
+        <a href="#tenant">15. テナント設計</a>
+        <a href="#billing">16. 課金・利用制御設計</a>
+        <a href="#worker">17. バックグラウンド処理設計</a>
+        <a href="#external">18. 外部サービス連携</a>
+        <a href="#failure">19. 例外処理・障害時の考え方</a>
+        <a href="#security">20. セキュリティ設計</a>
+        <a href="#operation">21. 運用設計</a>
+        <a href="#limits">22. 現状の制約</a>
+        <a href="#future">23. 今後の拡張候補</a>
+        <a href="#short">24. ポートフォリオ掲載用の短い紹介文</a>
+      </div>
+    </nav>
+
+    <section id="overview">
+      <h2>1. システム概要</h2>
+      <p>IRBrain は、ニュース記事の URL または PDF を入力として受け取り、本文抽出、テキスト正規化、AI 要約、結果保存、レポート表示までを一連で扱う Web アプリです。.NET 8 をベースに、Blazor Server の画面、ASP.NET Core の認証基盤、HostedService による非同期処理、Entity Framework Core による永続化を一つのアプリケーション境界で構成しています。</p>
+      <p>現状コード上で確認できる中核機能は、単純な自由文要約ではなく、投資判断に使いやすい観点へ整理した構造化レポートの生成です。出力項目としては、<code>executive summary</code>、<code>highlights</code>、<code>positives</code>、<code>negatives</code>、<code>risks</code>、<code>guidance</code>、<code>stock impact</code>、<code>performance</code>、<code>company</code>、<code>ticker</code> などを前提にした設計が見て取れます。</p>
+      <p>また、入力受付と重い処理を分離するため、Source を先に保存し、その後ろで <code>SourceWorker</code> が本文抽出と要約を処理する構成を採っています。これにより、UI での登録操作と、時間のかかるバックエンド処理の責務が分離されています。</p>
+    </section>
+
+    <section id="purpose">
+      <h2>2. 開発目的</h2>
+      <p>IRBrain の目的は、IR 資料やニュース記事を読んだうえで投資判断に必要なポイントを整理する負荷を下げることです。一般的な要約アプリのように単に文章を短縮するのではなく、投資家が比較したい観点ごとに情報を並べ替え、読み手が判断しやすい形に変換することを目指しています。</p>
+      <p>あわせて、個人開発のデモに留まらず、認証、権限、テナント分離、課金、利用制御、非同期処理、運用初期化まで含んだ業務アプリ寄りの全体設計を示すことも目的の一つです。ポートフォリオ上では、画面だけでなく、継続運用を意識した設計と実装範囲を伝える材料になります。</p>
+    </section>
+
+    <section id="issues">
+      <h2>3. 解決したい課題</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>情報整理の負荷</h3>
+          <p>ニュース記事や決算関連資料から投資判断に必要な情報を抽出する作業は、単純な要約よりも、何を軸に整理するかが難しい領域です。本文から重要点、ポジティブ要因、ネガティブ要因、リスク、今後の見通しなどを読み分けるには、一定の読み込みコストがかかります。</p>
+        </div>
+        <div class="panel">
+          <h3>入力形式のばらつき</h3>
+          <p>情報源が URL のニュース記事である場合もあれば、PDF の資料である場合もあります。URL と PDF を同じ業務フロー上で処理できることが重要です。</p>
+        </div>
+        <div class="panel">
+          <h3>画面操作と重処理の結合</h3>
+          <p>本文抽出や AI 要約を同期実行すると待ち時間が長くなり、失敗時の扱いも複雑になります。Source の状態遷移を持たせることで、登録操作と重処理を切り離しています。</p>
+        </div>
+        <div class="panel">
+          <h3>利用者ごとの分離と利用制御</h3>
+          <p>継続利用を前提にすると、誰のデータか、どの組織に属するか、どこまで使えるかを管理する必要があります。そのため、テナント分離、ロールベース認可、課金、利用回数管理を初期設計に含めています。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="users">
+      <h2>4. 想定ユーザー</h2>
+      <table>
+        <thead>
+          <tr><th>区分</th><th>想定する利用者</th><th>主な目的</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>一般利用者</td><td>投資判断の材料整理を行いたい利用者</td><td>URL や PDF を投入し、構造化レポートを確認する</td></tr>
+          <tr><td>テナント管理対象ユーザー</td><td>同一組織や契約単位で利用するユーザー</td><td>自組織の利用枠の中で継続利用する</td></tr>
+          <tr><td>管理者</td><td>運用担当者、管理画面利用者</td><td>テナント作成、停止・再開、ユーザー紐付け、ロック制御を行う</td></tr>
+          <tr><td>ポートフォリオ閲覧者</td><td>採用担当者、PM、現場エンジニア、発注側担当者</td><td>システム全体像、設計意図、責務分割を把握する</td></tr>
+        </tbody>
+      </table>
+      <p>現状コード上では、利用者向けの入力・レポート画面と、管理者向けの運用画面が分かれている前提が読み取れます。単一ユーザー専用のツールではなく、複数利用者を想定したアプリケーション設計です。</p>
+    </section>
+
+    <section id="scenes">
+      <h2>5. 利用シーン</h2>
+      <h3>ニュース記事の整理</h3>
+      <p>利用者はニュース記事 URL を登録し、非同期処理結果として、投資判断向けの観点に分解されたレポートを確認します。記事本文は HTML から不要要素を除去したうえで正規化され、要約対象になります。</p>
+      <h3>PDF 資料の整理</h3>
+      <p>利用者は PDF ファイルをアップロードし、全文抽出後に要約結果を確認します。現状コード上では PDF 上限は 20MB とされており、PdfPig を用いた抽出処理が前提です。</p>
+      <h3>組織単位での継続利用</h3>
+      <p>テナントごとにユーザー、データ、サブスクリプション、利用回数を管理するため、組織単位での利用に向いた構成です。管理者は対象ユーザーをテナントへ紐付け、停止や再開などの運用制御を行います。</p>
+      <h3>認証基盤を含む Azure 環境での運用</h3>
+      <p>Microsoft Entra ID によるサインイン、Azure Key Vault による秘密情報管理、Azure OpenAI 連携を含むため、Azure 上での実運用や検証にもつながる構成です。</p>
+    </section>
+
+    <section id="functions">
+      <h2>6. 提供機能一覧</h2>
+      <table>
+        <thead>
+          <tr><th>機能</th><th>概要</th><th>現状</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>URL 取込</td><td>URL を入力し、記事本文を取得して要約対象化する</td><td>実装済み</td></tr>
+          <tr><td>PDF 取込</td><td>PDF をアップロードし、全文抽出して要約対象化する</td><td>実装済み</td></tr>
+          <tr><td>構造化要約</td><td>投資判断向け項目に整理した要約を生成する</td><td>実装済み</td></tr>
+          <tr><td>非同期処理</td><td>Source を状態管理し、SourceWorker が後続処理を実施する</td><td>実装済み</td></tr>
+          <tr><td>レポート表示</td><td>保存済み Summary を画面表示し、進捗をポーリングで追従する</td><td>実装済み</td></tr>
+          <tr><td>Microsoft サインイン</td><td>Microsoft OpenID Connect を用いた認証導線</td><td>実装済み</td></tr>
+          <tr><td>ロールベース認可</td><td>Admin ロールと AdminOnly ポリシーによる管理機能制御</td><td>実装済み</td></tr>
+          <tr><td>テナント管理</td><td>Tenant 単位でデータ・契約・利用回数を分離する</td><td>実装済み</td></tr>
+          <tr><td>Stripe 課金</td><td>free / pro / biz のプランとサブスクリプション管理</td><td>実装済み</td></tr>
+          <tr><td>利用回数管理</td><td>処理成功時に利用数をコミットする</td><td>実装済み</td></tr>
+          <tr><td>Azure Key Vault 連携</td><td>シークレットをコード外で管理する</td><td>実装済み</td></tr>
+          <tr><td>Azure OpenAI 連携</td><td>AI 要約を実行する</td><td>実装済み</td></tr>
+          <tr><td>DummySummarizer</td><td>Azure OpenAI 利用不可時のフォールバック</td><td>実装済み</td></tr>
+          <tr><td>TDnet 取込</td><td>TDnet を直接起点にした入力導線</td><td>現状コード上は未確認</td></tr>
+          <tr><td>SQL Server 永続化</td><td>SQL Server を本番 DB とする構成</td><td>現状コード上は未確認</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="architecture">
+      <h2>7. システム構成</h2>
+      <p>IRBrain は、Blazor Server を UI 層として持ち、同一アプリ内に API、Identity、バックグラウンドワーカー、永続化処理を含む構成です。フロントエンドとバックエンドを完全に別サービスへ分離するのではなく、一体型で構成することで MVP の開発速度と機能接続性を優先しています。</p>
+      <table>
+        <thead>
+          <tr><th>レイヤー</th><th>主な責務</th><th>主な構成要素</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>UI</td><td>入力受付、進捗確認、管理操作、レポート表示</td><td>Blazor Server</td></tr>
+          <tr><td>認証・認可</td><td>ログイン、Cookie 管理、権限判定</td><td>ASP.NET Core Identity、Microsoft OpenID Connect</td></tr>
+          <tr><td>アプリケーション</td><td>Source 登録、テナント解決、利用制御、画面 / API 処理</td><td>ASP.NET Core、Minimal API、各種サービス</td></tr>
+          <tr><td>非同期処理</td><td>本文抽出、正規化、要約、結果保存</td><td>HostedService、SourceWorker</td></tr>
+          <tr><td>AI 連携</td><td>要約生成、埋め込み関連の接続点</td><td>Azure OpenAI、DummySummarizer</td></tr>
+          <tr><td>永続化</td><td>Source、Summary、契約、利用数の保存</td><td>EF Core 8、現状コード上は SQLite</td></tr>
+          <tr><td>外部基盤</td><td>秘密情報管理、課金、PDF 解析</td><td>Azure Key Vault、Stripe、PdfPig</td></tr>
+        </tbody>
+      </table>
+      <div class="warning">ユーザー要件では TDnet と SQL Server への言及が重視されていますが、リポジトリ内の確認範囲では TDnet 直接連携と SQL Server 採用は確認できませんでした。このページでは、確認できた実装を中心に記述しています。</div>
+    </section>
+
+    <section id="stack">
+      <h2>8. 採用技術と採用理由</h2>
+      <table>
+        <thead>
+          <tr><th>技術</th><th>用途</th><th>採用理由</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>.NET 8</td><td>アプリケーション基盤</td><td>UI、認証、バックグラウンド処理を一体で実装しやすいためです。</td></tr>
+          <tr><td>Blazor Server</td><td>画面実装</td><td>サーバー側状態管理と .NET の一貫性を活かしやすいためです。</td></tr>
+          <tr><td>ASP.NET Core Identity</td><td>ユーザー管理</td><td>Cookie 認証、ロックアウト、ロール管理を標準機能で扱えるためです。</td></tr>
+          <tr><td>Microsoft OpenID Connect</td><td>外部認証</td><td>Microsoft Entra ID と連携しやすく、Azure 環境との整合が取りやすいためです。</td></tr>
+          <tr><td>HostedService</td><td>非同期処理</td><td>画面操作と重い処理を分離しやすいためです。</td></tr>
+          <tr><td>EF Core 8</td><td>ORM、Migration</td><td>制約管理やモデルと DB の対応をコード中心で管理しやすいためです。</td></tr>
+          <tr><td>SQLite</td><td>永続化</td><td>MVP 段階で構成を軽く保ちつつ、リレーショナル制約を持てるためです。</td></tr>
+          <tr><td>Azure OpenAI</td><td>要約処理</td><td>要約ロジックを外部 AI サービスへ委譲できるためです。</td></tr>
+          <tr><td>Azure Key Vault</td><td>秘密情報管理</td><td>アプリに秘密情報を埋め込まないためです。</td></tr>
+          <tr><td>Stripe</td><td>課金管理</td><td>プラン、サブスクリプション、Webhook 処理を標準化しやすいためです。</td></tr>
+          <tr><td>PdfPig</td><td>PDF 解析</td><td>PDF からの全文抽出を .NET で完結しやすいためです。</td></tr>
+          <tr><td>SignalR</td><td>リアルタイム接続基盤</td><td>現状の結果反映はポーリング中心ですが、将来的な即時通知の拡張余地として有効です。</td></tr>
+          <tr><td>Azure AI Search</td><td>検索系拡張の接続点</td><td>現状コード上では補助要素であり、全面的な RAG と断定できないため限定的に扱います。</td></tr>
+        </tbody>
+      </table>
+      <p>ユーザー指示では SQL Server を使った永続化設計への言及が求められていますが、現状コードと公開資料で確認できる永続化基盤は SQLite です。そのため、実装済み説明として SQL Server 採用を断定していません。</p>
+    </section>
+
+    <section id="screens">
+      <h2>9. 画面構成</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>利用者向け画面</h3>
+          <table>
+            <thead><tr><th>画面</th><th>主な役割</th><th>主な操作</th></tr></thead>
+            <tbody>
+              <tr><td>入力画面</td><td>URL または PDF の登録</td><td>URL 入力、PDF アップロード、要約開始</td></tr>
+              <tr><td>進捗確認画面</td><td>Source 状態の確認</td><td>Pending / Processing / Done / Error の確認</td></tr>
+              <tr><td>レポート画面</td><td>Summary の閲覧</td><td>項目別の要約確認、結果再読込</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>管理画面</h3>
+          <table>
+            <thead><tr><th>画面</th><th>主な役割</th><th>主な操作</th></tr></thead>
+            <tbody>
+              <tr><td>テナント管理画面</td><td>契約単位の管理</td><td>作成、更新、停止、再開</td></tr>
+              <tr><td>ユーザー管理画面</td><td>テナント紐付けと状態変更</td><td>Tenant 紐付け、ロック制御、メール確認状態更新</td></tr>
+              <tr><td>契約管理系画面</td><td>サブスクリプション状態の管理補助</td><td>Stripe 状態確認、契約運用</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p>利用者向け画面は「入力」「待機」「結果確認」を分け、管理画面は「テナント」「ユーザー」「契約」を分ける構成です。これにより、日常利用の操作と運用管理の操作を混在させず、権限の境界を明確にしています。</p>
+    </section>
+
+    <section id="flow">
+      <h2>10. 業務フロー</h2>
+      <h3>URL / PDF 起点の処理フロー</h3>
+      <ol>
+        <li>利用者が URL または PDF を登録します。</li>
+        <li>アプリは Source を <code>Pending</code> 状態で保存します。</li>
+        <li>SourceWorker が対象 Source を取得し、入力形式に応じて本文抽出を行います。</li>
+        <li>抽出本文を正規化し、Azure OpenAI に要約を依頼します。</li>
+        <li>要約成功時は DocumentText と Summary を保存し、Source を <code>Done</code> に更新します。</li>
+        <li>失敗時は Source を <code>Error</code> に更新します。</li>
+        <li>レポート画面はポーリングで状態と結果を確認します。</li>
+        <li>利用回数は処理成功後にコミットします。</li>
+      </ol>
+      <div class="code">User Input (URL / PDF)
+  -> Source: Pending
+  -> SourceWorker
+     -> HTML extract or PdfPig text extract
+     -> Text normalize
+     -> Azure OpenAI summarization
+        -> fallback: DummySummarizer
+     -> Save DocumentText / Summary
+     -> Source: Done or Error
+  -> Report page polling
+  -> Tenant-scoped usage / subscription evaluation</div>
+      <h3>TDnet 起点の扱い</h3>
+      <p>ユーザー要件では TDnet 起点の処理フローも重要視されていますが、現状コード上で TDnet 取得や TDnet 文書解析の実装は確認できませんでした。このため、現時点の業務フローは URL / PDF 起点が中心です。</p>
+      <p>将来的に TDnet を取り込む場合は、Source の入力種別を拡張し、URL・PDF と同じ非同期パイプラインへ流し込む構成が自然です。既存の Source 状態遷移を使えば、入力元だけ差し替えて同じワーカー処理へ接続しやすい余地があります。</p>
+    </section>
+
+    <section id="basic">
+      <h2>11. 基本設計</h2>
+      <p>基本設計の中心は、入力受付、認証、非同期処理、永続化、課金、テナント分離を一貫した責務で分けることです。特に、UI から見える操作と、処理時間の長い本文抽出・要約を切り分ける設計が要になっています。</p>
+      <table>
+        <thead><tr><th>コンポーネント</th><th>責務</th></tr></thead>
+        <tbody>
+          <tr><td>UI</td><td>入力と結果表示、管理操作</td></tr>
+          <tr><td>認証基盤</td><td>Microsoft ログイン、Cookie 維持、ロール判定</td></tr>
+          <tr><td>TenantProvider</td><td>ログインユーザーから TenantId を解決</td></tr>
+          <tr><td>Source 登録処理</td><td>入力受付と Source 作成</td></tr>
+          <tr><td>SourceWorker</td><td>後続の本文抽出、要約、保存</td></tr>
+          <tr><td>Summarizer</td><td>Azure OpenAI 連携、必要時のフォールバック</td></tr>
+          <tr><td>課金・利用制御</td><td>契約状態確認、利用回数更新</td></tr>
+          <tr><td>管理機能</td><td>テナントとユーザーの運用制御</td></tr>
+        </tbody>
+      </table>
+      <p>Source が <code>Pending</code>、<code>Processing</code>、<code>Done</code>、<code>Error</code> のような状態を持つ設計は、画面、DB、ワーカーの責務分割に有効です。利用者に現在地を見せやすく、後から再試行や監視を追加するときにも拡張しやすい設計です。</p>
+    </section>
+
+    <section id="detail">
+      <h2>12. 詳細設計</h2>
+      <h3>URL 取込</h3>
+      <p>URL 取込では、記事本文の取得に 15 秒タイムアウトを設けています。HTML 抽出時には <code>script</code> と <code>style</code> を除去し、要約対象として不要なノイズを減らす前処理を行います。</p>
+      <h3>PDF 取込</h3>
+      <p>PDF 取込では PdfPig を用いて全文抽出を行います。現状の入力制限として、PDF サイズは 20MB 上限です。抽出後のテキストは URL 由来の本文と同様に正規化され、共通の要約パイプラインへ流れます。</p>
+      <h3>要約処理</h3>
+      <p>要約処理は Azure OpenAI に責務を寄せています。アプリ側の責務は、抽出本文を整え、投資判断向けの構造化出力に必要なプロンプトや呼び出し条件を整えることです。生成された結果は自由文のままではなく、項目ごとに保持・表示できる形へ保存されます。</p>
+      <h3>フォールバック</h3>
+      <p>Azure OpenAI が利用できない場合でもアプリ全体が停止しないよう、<code>DummySummarizer</code> へのフォールバックが実装されています。これは本番品質の要約代替というより、依存先障害時でもアプリの起動や基本導線を維持するための安全策として解釈できます。</p>
+      <h3>結果反映</h3>
+      <p>レポート画面はポーリングを中心に進捗を追跡します。SignalR は技術スタックに含まれていますが、現状説明ではリアルタイム push を主機能としていません。したがって、現時点では確実性の高いポーリングを採用した設計と整理できます。</p>
+    </section>
+
+    <section id="data">
+      <h2>13. データ設計</h2>
+      <table>
+        <thead><tr><th>エンティティ</th><th>主な役割</th><th>備考</th></tr></thead>
+        <tbody>
+          <tr><td>ApplicationUser</td><td>利用者情報、TenantId 保持</td><td>Identity のユーザー基盤</td></tr>
+          <tr><td>Tenant</td><td>契約・利用境界</td><td>ユーザーや各種データの所属先</td></tr>
+          <tr><td>Source</td><td>入力元と処理状態</td><td>URL / PDF を起点に保持</td></tr>
+          <tr><td>DocumentText</td><td>抽出本文</td><td>Source と 1:1</td></tr>
+          <tr><td>Summary</td><td>構造化要約結果</td><td>Source と 1:1</td></tr>
+          <tr><td>Subscription</td><td>契約状態</td><td>Tenant ごとに有効 1 件の制約</td></tr>
+          <tr><td>UsageCounter</td><td>利用回数管理</td><td>Tenant 単位で集計</td></tr>
+        </tbody>
+      </table>
+      <p>現状資料から確認できる関係では、Source と DocumentText、Source と Summary は 1:1 です。また、TenantId を主要エンティティに持たせることで、テナント境界をデータ構造に埋め込んでいます。</p>
+      <p>Entity Framework Core の Migration を前提に、ユニーク制約やインデックスが設定されています。特に Subscription では「Tenant ごとに有効な契約は 1 件」という制約が設計上重要です。</p>
+    </section>
+
+    <section id="auth">
+      <h2>14. 認証・認可設計</h2>
+      <h3>認証</h3>
+      <p>認証は ASP.NET Core Identity をベースにしつつ、Microsoft OpenID Connect によるサインインを採用しています。Azure 認証メモ上では Microsoft Entra ID を使い、Tenant 未設定時は <code>common</code> を利用する構成が確認できます。</p>
+      <p>Blazor Server を Azure App Service 上で動かし、<code>/signin-oidc</code> をコールバックパスとして OpenID Connect ログインを成立させる設計です。App Registration には本番 URL とローカル URL の両方を完全一致で登録する必要があります。</p>
+      <h3>認可</h3>
+      <p>認可はロールベースです。<code>Admin</code> ロールと <code>AdminOnly</code> ポリシーにより、管理画面系機能を一般利用者から分離しています。加えて、<code>EmailConfirmed</code>、ロックアウト、強めのパスワード要件が入っており、Identity 標準機能を利用した基本的な防御線が置かれています。</p>
+      <h3>ローカルユーザーとの接続</h3>
+      <p>外部認証だけで完結させるのではなく、ApplicationUser をローカルに保持し、そのユーザーから TenantId やロールを解決する構成です。これにより、Entra ID は本人確認、アプリ内ユーザーは業務上の所属と権限制御という役割分担になります。</p>
+    </section>
+
+    <section id="tenant">
+      <h2>15. テナント設計</h2>
+      <p>IRBrain のテナントは、データ境界、契約境界、利用回数境界をまとめる単位です。個々のユーザーに直接課金や利用制御を紐付けるのではなく、Tenant を軸に一元管理することで、将来的な組織利用に耐えやすい構成にしています。</p>
+      <p>ApplicationUser が TenantId を保持し、<code>TenantProvider</code> がログインユーザーから現在のテナントを解決します。これにより、画面処理、ワーカー処理、課金処理のいずれでも、同じテナント文脈でデータへアクセスしやすくなります。</p>
+      <p>Source、DocumentText、Summary、Subscription、UsageCounter は Tenant 単位で分離されています。テナント境界をアプリ層の判断だけに頼らず、エンティティ自体に TenantId を持たせている点が重要です。</p>
+    </section>
+
+    <section id="billing">
+      <h2>16. 課金・利用制御設計</h2>
+      <h3>プラン設計</h3>
+      <p>現状資料では <code>free</code>、<code>pro</code>、<code>biz</code> のプラン定義が確認できます。これにより、利用可能回数や契約状態をテナントごとに管理する前提が整っています。</p>
+      <h3>Stripe 連携</h3>
+      <p>Stripe との連携では、サブスクリプション管理と Webhook 処理が実装されています。Webhook では署名検証を行い、不正な通知受信を避ける設計です。Key Vault 上でも <code>Stripe:SecretKey</code> や <code>Stripe:WebhookSecret</code> を設定する前提が整理されています。</p>
+      <h3>利用回数管理</h3>
+      <p>利用回数は、処理開始時点ではなく、Source が <code>Done</code> になった後にコミットします。これにより、失敗した要約処理まで先行計上してしまう問題を避けています。課金と処理成功の整合性を意識した設計です。</p>
+      <h3>現状の改善余地</h3>
+      <p>公開資料では、課金予約の永続設計には改善余地があると明記されています。したがって、現時点では堅牢な請求予約台帳が完成しているとは書かず、利用数コミットの考え方までを実装済み範囲として扱うのが適切です。</p>
+    </section>
+
+    <section id="worker">
+      <h2>17. バックグラウンド処理設計</h2>
+      <h3>SourceWorker の責務</h3>
+      <p><code>SourceWorker</code> は HostedService として動作し、Pending 状態の Source を取り出して後続処理を担います。責務は、入力形式の判定、本文抽出、正規化、AI 要約、DocumentText / Summary 保存、Source 状態更新です。</p>
+      <h3>なぜ非同期化するか</h3>
+      <p>本文抽出や要約は実行時間が読みづらく、外部サービス障害にも影響されます。これを同期画面処理に閉じ込めると、UX と障害切り分けが悪化します。SourceWorker を分離することで、画面登録は軽く保ちつつ、失敗時や再試行設計を後から加えやすくしています。</p>
+      <h3>状態遷移の意味</h3>
+      <p>Source の状態遷移を軸にした設計は、監視、ポーリング、利用回数計上、障害時の調査に一貫した基準を与えます。単に非同期にするだけでなく、業務的な現在地を明示するための設計でもあります。</p>
+    </section>
+
+    <section id="external">
+      <h2>18. 外部サービス連携</h2>
+      <table>
+        <thead><tr><th>外部サービス</th><th>主な用途</th><th>現状の位置付け</th></tr></thead>
+        <tbody>
+          <tr><td>Microsoft Entra ID</td><td>ユーザー認証</td><td>実装済み</td></tr>
+          <tr><td>Azure Key Vault</td><td>シークレット管理</td><td>実装済み</td></tr>
+          <tr><td>Azure OpenAI</td><td>要約処理</td><td>実装済み</td></tr>
+          <tr><td>Stripe</td><td>課金、サブスクリプション管理</td><td>実装済み</td></tr>
+          <tr><td>PdfPig</td><td>PDF テキスト抽出</td><td>実装済み</td></tr>
+          <tr><td>Azure AI Search</td><td>検索系の接続要素</td><td>補助要素。全面利用は未確認</td></tr>
+          <tr><td>SignalR</td><td>通知・更新系の接続要素</td><td>技術スタックに存在。主要反映手段は現状ポーリング</td></tr>
+        </tbody>
+      </table>
+      <h3>Azure OpenAI の責務</h3>
+      <p>Azure OpenAI は、抽出済み本文から投資判断向けの構造化要約を作る責務を担います。アプリ本体は、入力の整形、モデル呼び出し条件の設定、結果保存、障害時フォールバックを担当します。</p>
+      <h3>Key Vault と Managed Identity</h3>
+      <p>App Service の System Assigned Managed Identity を有効化し、Key Vault からシークレットを読み取る構成です。Key Vault では <code>Key Vault Secrets User</code>、Azure OpenAI では <code>Cognitive Services OpenAI User</code> のロール付与が想定されています。</p>
+    </section>
+
+    <section id="failure">
+      <h2>19. 例外処理・障害時の考え方</h2>
+      <h3>処理失敗時</h3>
+      <p>処理失敗時は Source を <code>Error</code> に更新し、成功時と失敗時を明確に分離します。これにより、利用者は進捗確認画面で状態を把握でき、運用側も失敗件数を追いやすくなります。</p>
+      <h3>AI 依存障害時</h3>
+      <p>Azure OpenAI が利用できない場合は <code>DummySummarizer</code> にフォールバックする設計です。これは品質保証の代替ではなく、依存先障害でアプリ自体が起動不能・検証不能になることを避けるための設計と整理できます。</p>
+      <h3>インフラ障害時</h3>
+      <p>公開メモでは、Key Vault 読み込みに失敗しても起動継続できる構成が示されています。また、App Service での <code>500.30</code> については、Program.cs、DI、DB 初期化、認証初期化を優先確認する運用観点が整理されています。</p>
+    </section>
+
+    <section id="security">
+      <h2>20. セキュリティ設計</h2>
+      <h3>認証情報の保護</h3>
+      <p>Client Secret、OpenAI の API キー、Stripe の秘密情報はコードに埋め込まず、Key Vault で管理する方針です。Key Vault の Secret 名と .NET の構成キー変換も考慮されています。</p>
+      <h3>外部認証の安全性</h3>
+      <p>OpenID Connect の callback URL は完全一致で管理し、<code>https</code> を前提としています。<code>/signin-oidc</code> の付け忘れや URL 差異が認証障害につながるため、構成固定の重要性が高いです。</p>
+      <h3>権限分離</h3>
+      <p>AdminOnly ポリシーにより、管理操作を一般利用者から分離しています。さらに、TenantId ベースのデータ分離により、認可漏れがあっても被害範囲を縮めやすい構造です。</p>
+      <h3>Webhook 保護</h3>
+      <p>Stripe Webhook では署名検証を行います。これは通知送信元のなりすまし対策として基本的ですが重要です。</p>
+    </section>
+
+    <section id="operation">
+      <h2>21. 運用設計</h2>
+      <h3>配置先</h3>
+      <p>現状の想定配置先は Azure App Service です。Static Web Apps ではなく App Service 前提で、Blazor Server を配置する構成が整理されています。</p>
+      <h3>起動時初期化</h3>
+      <p>アプリ起動時に Migration と Seed を実行する仕組みがあり、初期管理者や基本データのセットアップをコード側で完結させる方針です。環境間の初期差分を減らしやすい設計です。</p>
+      <h3>データ配置</h3>
+      <p>現状コード上の永続化は SQLite で、Azure App Service では <code>HOME/data</code> 配下へ置く前提です。したがって、現時点ではマネージド SQL を前提とした運用ではありません。</p>
+      <h3>障害確認</h3>
+      <p>ローカルでは OIDC callback と Azure CLI 認証状態、本番では App Service Publish、Entra ID ログイン、Key Vault 読み取り、Azure OpenAI 接続、Log Stream 確認が主な確認手順と整理できます。</p>
+    </section>
+
+    <section id="limits">
+      <h2>22. 現状の制約</h2>
+      <ul>
+        <li>設計資料上の register / login API 記述と、現行コードの Microsoft サインイン中心の導線には差分があります。</li>
+        <li>現状は SQLite 運用であり、高並行・大規模トラフィック前提の構成とは言えません。</li>
+        <li>監視基盤や監査ログは完成しているとは言えず、運用成熟度は今後の強化対象です。</li>
+        <li>TDnet 直接連携は現状コード上で確認できません。</li>
+        <li>Azure AI Search や FaqRagService の要素はありますが、アプリ全体をフル RAG 製品と断定できる状態ではありません。</li>
+      </ul>
+    </section>
+
+    <section id="future">
+      <h2>23. 今後の拡張候補</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>TDnet 連携</h3>
+          <p>TDnet の文書取得を Source の新しい入力種別として追加すれば、既存の非同期処理基盤を再利用しやすい構成です。</p>
+        </div>
+        <div class="panel">
+          <h3>SQL Server への移行</h3>
+          <p>SQLite から SQL Server へ移行することで、同時実行制御、監査性、運用保守性を強化しやすくなります。</p>
+        </div>
+        <div class="panel">
+          <h3>再試行戦略とジョブ管理</h3>
+          <p>Source の状態遷移が既にあるため、失敗時の再試行、デッドレター管理、処理優先度制御を追加しやすい土台があります。</p>
+        </div>
+        <div class="panel">
+          <h3>結果反映のリアルタイム化</h3>
+          <p>現状はポーリングですが、SignalR を本格利用すれば処理完了通知や進捗更新のリアルタイム化が可能です。</p>
+        </div>
+        <div class="panel">
+          <h3>監査ログと運用監視</h3>
+          <p>管理操作、課金反映、要約実行、失敗要因を追える監査ログを追加すると、業務システムとしての説得力が増します。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="short">
+      <h2>24. ポートフォリオ掲載用の短い紹介文</h2>
+      <p>IRBrain は、ニュース URL や PDF を入力として受け取り、本文抽出から AI 要約、構造化レポート表示までを一体で扱う Web アプリです。Blazor Server、非同期ワーカー、Microsoft Entra ID、Stripe、マルチテナント設計まで含め、業務アプリとしての全体設計を意識して実装しています。</p>
+    </section>
+
+    <section>
+      <h2>付録</h2>
+      <h3>ポートフォリオ掲載用の紹介文（120〜180字）</h3>
+      <p>IRBrain は、ニュース URL や PDF から本文を抽出し、投資判断向けの観点で構造化レポートを返す Web アプリです。認証、非同期ワーカー、課金、マルチテナント、運用初期化まで含め、一体設計で実装しています。</p>
+      <h3>ポートフォリオ掲載用の機能一覧</h3>
+      <table>
+        <thead><tr><th>機能</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td>URL / PDF 取込</td><td>URL 入力と PDF アップロードの両方に対応</td></tr>
+          <tr><td>非同期要約処理</td><td>SourceWorker による本文抽出・要約の非同期実行</td></tr>
+          <tr><td>構造化レポート表示</td><td>highlights、risks など項目別に要約結果を表示</td></tr>
+          <tr><td>Microsoft サインイン</td><td>Entra ID と OpenID Connect を用いた認証</td></tr>
+          <tr><td>マルチテナント管理</td><td>Tenant 単位でユーザー・データ・契約を分離</td></tr>
+          <tr><td>Stripe 課金連携</td><td>free / pro / biz のプランと契約状態を管理</td></tr>
+          <tr><td>管理画面</td><td>テナント運用、ユーザー紐付け、ロック制御に対応</td></tr>
+        </tbody>
+      </table>
+      <h3>ポートフォリオ掲載用の技術スタック一覧</h3>
+      <table>
+        <thead><tr><th>区分</th><th>技術</th></tr></thead>
+        <tbody>
+          <tr><td>フロントエンド</td><td>Blazor Server</td></tr>
+          <tr><td>バックエンド</td><td>.NET 8、ASP.NET Core、Minimal API、HostedService</td></tr>
+          <tr><td>認証</td><td>ASP.NET Core Identity、Microsoft Entra ID、OpenID Connect、Cookie 認証</td></tr>
+          <tr><td>データアクセス</td><td>Entity Framework Core 8</td></tr>
+          <tr><td>データベース</td><td>現状コード上は SQLite</td></tr>
+          <tr><td>AI</td><td>Azure OpenAI、DummySummarizer</td></tr>
+          <tr><td>外部連携</td><td>Azure Key Vault、Stripe、PdfPig、Azure AI Search、SignalR</td></tr>
+          <tr><td>配置先</td><td>Azure App Service</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="footer">IRBrain upstream design page / updated 2026-03-31</p>
+  </main>
+</body>
+</html>
